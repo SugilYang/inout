@@ -64,7 +64,7 @@ td.c,th.c{text-align:center}
 tbody tr:hover td{background:#f6fbfa}
 tr.clk{cursor:pointer}
 .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.tag.e{background:#e1f3f0;color:#00695c}.tag.p{background:#e6eef1;color:#375963}.tag.v{background:#f1ecf7;color:#5b3f86}.tag.w{background:#fde3d8;color:#b42318;margin-left:6px}
+.tag.e{background:#e1f3f0;color:#00695c}.tag.p{background:#e6eef1;color:#375963}.tag.w{background:#fde3d8;color:#b42318;margin-left:6px}
 .over{color:var(--warn);font-weight:700}
 .empty{padding:40px 10px;text-align:center;color:var(--sub)}
 .bars{display:grid;grid-template-columns:70px 1fr 190px;gap:6px 10px;align-items:center;font-size:13px}
@@ -114,7 +114,7 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 30px}
         <div class="row"><input type="date" id="d1"><span>~</span><input type="date" id="d2">
           <button class="btn" id="bLast">최근 하루</button><button class="btn" id="bAll">전체 기간</button></div></div>
       <div class="f"><span class="lb">인원 구분</span>
-        <div class="seg" id="grp"><button data-g="all">전체</button><button data-g="e" class="on">ETS 직원</button><button data-g="p">협력사</button><button data-g="v">방문</button></div></div>
+        <div class="seg" id="grp"><button data-g="all">전체</button><button data-g="e" class="on">ETS 직원</button><button data-g="p">협력사</button></div></div>
       <div class="f"><label for="th">기준 시간</label>
         <div class="row"><input type="number" id="th" min="0" step="5" value="30"><span>분 이상</span></div></div>
       <div class="f"><span class="lb">점심시간</span>
@@ -164,7 +164,7 @@ const COLS=["위치","발생시각","장치명","상태","카드번호","이름"
 const I={t:1,dev:2,st:3,card:4,name:5,emp:6,org:8,rank:9};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const GN={e:"ETS 직원",p:"협력사",v:"방문"};
+const GN={e:"ETS 직원",p:"협력사"};
 let EV=[];            // 저장된 전체 기록 {k,t,ms,raw,g}
 let S={tab:"report",g:"e",unit:"week",sort:{},rawN:300};
 let R=null;           // 현재 계산 결과
@@ -207,11 +207,11 @@ function readPaste(text){const rows=parseTSV(text);if(!rows.length)return {err:"
     if(r.includes("발생시각")&&r.includes("상태")&&r.includes("이름")){map=COLS.map(c=>r.indexOf(c));start=i+1;break}}
   if(!map){if(rows[0].length>=10&&parseTime(rows[0][1]))map=COLS.map((c,i)=>i);
     else return {err:"세콤 자료 형식이 아닙니다. 제목 줄(위치, 발생시각, 상태, 이름 …)까지 포함해 복사해 주세요."}}
-  const out=[];let bad=0;
+  const out=[];let bad=0,vis=0;
   for(let i=start;i<rows.length;i++){const r=rows[i];const raw=map.map(ix=>ix>=0&&r[ix]!=null?String(r[ix]).trim():"");
     const t=parseTime(raw[I.t]);if(!t||!raw[I.st]||!raw[I.name]){bad++;continue}
-    raw[I.t]=t;out.push(mk(raw))}
-  return {list:out,bad}}
+    raw[I.t]=t;const o=mk(raw);if(o.g==="v"){vis++;continue}out.push(o)}
+  return {list:out,bad,vis}}
 async function onPaste(text){await ready;const m=$("msg");m.className="msg";
   const r=readPaste(text);if(r.err){m.className="msg err";m.textContent=r.err;return}
   const have=new Set(EV.map(e=>e.k));const fresh=[];const seen=new Set();
@@ -219,7 +219,7 @@ async function onPaste(text){await ready;const m=$("msg");m.className="msg";
   const dup=r.list.length-fresh.length;
   if(fresh.length){const ok=await dbPut(fresh);if(!ok)memOnly=true;EV=EV.concat(fresh);EV.sort((a,b)=>a.ms-b.ms)}
   const days=[...new Set(r.list.map(o=>o.t.slice(0,10)))].sort();
-  m.textContent=`${r.list.length.toLocaleString()}건을 읽었습니다. 새로 저장 ${fresh.length.toLocaleString()}건, 이미 있던 기록 ${dup.toLocaleString()}건`+(r.bad?`, 읽지 못한 줄 ${r.bad}건`:"")+(memOnly?" (이 브라우저는 저장이 안 되어 창을 닫으면 사라집니다)":"");
+  m.textContent=`${r.list.length.toLocaleString()}건을 읽었습니다. 새로 저장 ${fresh.length.toLocaleString()}건, 이미 있던 기록 ${dup.toLocaleString()}건`+(r.vis?`, 방문 카드 ${r.vis.toLocaleString()}건 제외`:"")+(r.bad?`, 읽지 못한 줄 ${r.bad}건`:"")+(memOnly?" (이 브라우저는 저장이 안 되어 창을 닫으면 사라집니다)":"");
   if(days.length){$("d1").value=days[0];$("d2").value=days[days.length-1]}
   S.rawN=300;refresh()}
 
@@ -385,7 +385,7 @@ const HELP=`<div class="help">
 <div class="box">같은 자료를 두 번 넣어도 중복으로 쌓이지 않습니다. 하루치씩 넣어도 되고, 며칠 치를 한꺼번에 넣어도 됩니다.</div>
 <h3>2. 조건 정하기</h3>
 <ul><li><b>조회 기간</b>: 볼 날짜 범위입니다. "최근 하루"와 "전체 기간" 단추로 바로 바꿀 수 있습니다.</li>
-<li><b>인원 구분</b>: ETS 직원, 협력사, 방문 카드를 단추 하나로 나눠 봅니다.</li>
+<li><b>인원 구분</b>: ETS 직원과 협력사를 단추 하나로 나눠 봅니다. 방문 카드 기록은 붙여넣을 때 자동으로 빠집니다.</li>
 <li><b>기준 시간</b>: 분 단위로 직접 적습니다. 30이면 외출 후 복귀까지 30분 이상인 건만 남습니다.</li>
 <li><b>점심시간 빼고 계산</b>: 체크하면 적어 둔 점심시간과 겹친 시간을 경과 시간에서 뺍니다.</li>
 <li><b>이름·조직 검색</b>: 특정 사람이나 부서만 볼 때 씁니다.</li></ul>
@@ -477,7 +477,7 @@ document.addEventListener("click",e=>{
   if(tr){const key=tr.closest("table").dataset.key,T=TABLES[key];if(T&&T.opt&&T.opt.click)T.opt.click(T.rows[+tr.dataset.row])}});
 
 const ready=(async function init(){db=await openDB();if(!db)memOnly=true;
-  const all=await dbAll();EV=all.map(o=>mk(o.raw)).sort((a,b)=>a.ms-b.ms);
+  const all=await dbAll();EV=all.map(o=>mk(o.raw)).filter(e=>e.g!=="v").sort((a,b)=>a.ms-b.ms);
   if(EV.length){const d=EV[EV.length-1].t.slice(0,10);$("d1").value=d;$("d2").value=d}
   refresh()})();
 </script>
