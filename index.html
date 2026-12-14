@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ETS 게이트 외출·복귀 분석</title>
+<style>
+:root{--teal:#009381;--teal2:#007d6e;--slate:#375963;--ink:#1f2a2e;--sub:#6b7a80;--line:#dfe6e8;--bg:#f3f6f6;--warn:#c2410c;--pale:#e8f4f2}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Pretendard,"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;color:var(--ink);background:var(--bg);font-size:14px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word}
+header{background:linear-gradient(120deg,var(--teal),var(--teal2) 60%,var(--slate));color:#fff;padding:18px 28px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header img{height:30px;display:block}
+header h1{font-size:20px;margin:0;font-weight:700;white-space:nowrap}
+header .stored{margin-left:auto;font-size:13px;opacity:.95;text-align:right;white-space:nowrap}
+main{max-width:1500px;margin:0 auto;padding:20px 24px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.paste{border:2px dashed #9fcfc8;background:#f7fcfb;border-radius:12px;padding:18px;text-align:center;cursor:pointer;outline:none;transition:.15s}
+.paste:focus,.paste.on{border-color:var(--teal);background:var(--pale);box-shadow:0 0 0 4px rgba(0,147,129,.12)}
+.paste b{font-size:16px;color:var(--teal2);display:block;white-space:nowrap}
+.paste span{color:var(--sub);font-size:13px;display:block;margin-top:4px}
+.msg{margin-top:10px;font-size:13px;color:var(--teal2);font-weight:600;min-height:20px}
+.msg.err{color:var(--warn)}
+.ctrl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end}
+.f{display:flex;flex-direction:column;gap:5px}
+.f>label,.f>.lb{font-size:12px;color:var(--sub);font-weight:600;white-space:nowrap}
+.row{display:flex;align-items:center;gap:6px;white-space:nowrap}
+input[type=date],input[type=time],input[type=number],input[type=search]{height:36px;border:1px solid #c9d3d6;border-radius:8px;padding:0 10px;font:inherit;background:#fff;color:var(--ink)}
+input[type=number]{width:84px;text-align:right;font-weight:700;font-size:16px;color:var(--teal2)}
+input[type=search]{width:190px}
+input:focus{outline:2px solid rgba(0,147,129,.35);border-color:var(--teal)}
+.seg{display:inline-flex;border:1px solid #c9d3d6;border-radius:8px;overflow:hidden;height:36px}
+.seg button{border:0;background:#fff;padding:0 14px;font:inherit;cursor:pointer;color:var(--ink);border-right:1px solid #e3e9eb;white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--teal);color:#fff;font-weight:700}
+.btn{height:36px;border-radius:8px;border:1px solid #c9d3d6;background:#fff;padding:0 14px;font:inherit;cursor:pointer;white-space:nowrap;color:var(--ink)}
+.btn:hover{background:#f3f7f7}
+.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:700}
+.btn.pri:hover{background:var(--teal2)}
+.btn.dan{color:var(--warn);border-color:#f0c9b5}
+.chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;height:36px}
+.chk input{width:17px;height:17px;accent-color:var(--teal)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .n{font-size:26px;font-weight:800;color:var(--teal2);line-height:1.2;white-space:nowrap}
+.kpi .n small{font-size:14px;font-weight:600;margin-left:3px}
+.kpi .t{font-size:12.5px;color:var(--sub);white-space:nowrap}
+.kpi.hot .n{color:var(--warn)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--line);margin-bottom:12px}
+.tabs button{border:0;background:none;padding:10px 16px;font:inherit;font-weight:600;color:var(--sub);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.tabs button.on{color:var(--teal2);border-bottom-color:var(--teal)}
+.tabs .sp{flex:1}
+.tabs .tools{display:flex;gap:8px;align-items:center;padding-bottom:6px}
+.note{font-size:12.5px;color:var(--sub);margin:0 0 10px}
+.tw{overflow:auto;max-height:66vh;border:1px solid var(--line);border-radius:10px;background:#fff}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid #edf1f2;border-right:1px solid #f1f4f5;white-space:nowrap;text-align:left}
+th{position:sticky;top:0;background:#eef5f4;color:#244048;font-weight:700;z-index:1;cursor:pointer;user-select:none}
+th.nos{cursor:default}
+th .ar{font-size:10px;margin-left:4px;color:var(--teal)}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+td.c,th.c{text-align:center}
+tbody tr:hover td{background:#f6fbfa}
+tr.clk{cursor:pointer}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.e{background:#e1f3f0;color:#00695c}.tag.p{background:#e6eef1;color:#375963}.tag.v{background:#f1ecf7;color:#5b3f86}.tag.w{background:#fde3d8;color:#b42318;margin-left:6px}
+.over{color:var(--warn);font-weight:700}
+.empty{padding:40px 10px;text-align:center;color:var(--sub)}
+.bars{display:grid;grid-template-columns:70px 1fr 190px;gap:6px 10px;align-items:center;font-size:13px}
+.bars .bar{height:20px;background:#eef2f3;border-radius:5px;position:relative;overflow:hidden;cursor:pointer}
+.bars .bar i{position:absolute;left:0;top:0;bottom:0;background:#9fcfc8;border-radius:5px}
+.bars .bar u{position:absolute;left:0;top:0;bottom:0;background:var(--warn);opacity:.85;border-radius:5px}
+.bars .v{white-space:nowrap;color:var(--sub)}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--sub);margin-bottom:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.modal{position:fixed;inset:0;background:rgba(20,35,40,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:24px}
+.modal.on{display:flex}
+.mbox{background:#fff;border-radius:14px;max-width:1100px;width:100%;max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+.mhead{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+.mhead h3{margin:0;font-size:16px}
+.mhead .sub{color:var(--sub);font-size:13px}
+.mhead .btn{margin-left:auto}
+.mbody{padding:14px 18px;overflow:auto}
+.mbody .tw{max-height:none}
+.help h3{font-size:15px;margin:18px 0 6px;color:var(--teal2)}
+.help h3:first-child{margin-top:0}
+.help ol,.help ul{margin:0;padding-left:20px}
+.help li{margin:3px 0}
+.help .box{background:var(--pale);border-radius:10px;padding:10px 14px;margin-top:8px}
+footer{text-align:center;color:var(--sub);font-size:12px;padding:10px 0 30px}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:14px 12px 50px}header{padding:14px 16px}header .stored{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <img alt="ETS" src="data:image/png;base64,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">
+  <h1>게이트 외출·복귀 분석</h1>
+  <div class="stored" id="stored">저장된 기록 없음</div>
+</header>
+<main>
+  <div class="card">
+    <div class="paste" id="paste" tabindex="0">
+      <b>여기를 클릭한 뒤 Ctrl+V로 붙여넣기</b>
+      <span>세콤 자료를 엑셀에서 전체 선택(Ctrl+A)하고 복사(Ctrl+C)해 오세요. 붙여넣은 자료는 이 PC에 계속 쌓입니다.</span>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <div class="ctrl">
+      <div class="f"><label>조회 기간</label>
+        <div class="row"><input type="date" id="d1"><span>~</span><input type="date" id="d2">
+          <button class="btn" id="bLast">최근 하루</button><button class="btn" id="bAll">전체 기간</button></div></div>
+      <div class="f"><span class="lb">인원 구분</span>
+        <div class="seg" id="grp"><button data-g="all">전체</button><button data-g="e" class="on">ETS 직원</button><button data-g="p">협력사</button><button data-g="v">방문</button></div></div>
+      <div class="f"><label for="th">기준 시간</label>
+        <div class="row"><input type="number" id="th" min="0" step="5" value="30"><span>분 이상</span></div></div>
+      <div class="f"><span class="lb">점심시간</span>
+        <div class="row"><label class="chk"><input type="checkbox" id="lunch">점심시간 빼고 계산</label>
+          <input type="time" id="l1" value="12:00"><span>~</span><input type="time" id="l2" value="13:00"></div></div>
+      <div class="f"><label for="q">이름·조직 검색</label><input type="search" id="q" placeholder="예: 생산기술"></div>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <div class="tabs" id="tabs">
+      <button data-t="report" class="on">요약 보고</button>
+      <button data-t="trips">기준 이상 외출</button>
+      <button data-t="people">개인별</button>
+      <button data-t="orgs">조직별</button>
+      <button data-t="hours">시간대별</button>
+      <button data-t="open">미복귀·짝 없음</button>
+      <button data-t="raw">원본 자료</button>
+      <button data-t="help">사용 방법</button>
+      <span class="sp"></span>
+      <span class="tools"><button class="btn pri" id="bXls">엑셀 내려받기</button></span>
+    </div>
+    <div id="view"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="flex-wrap:wrap;gap:10px">
+      <b>저장 기록 관리</b>
+      <button class="btn" id="bBackup">원본 전체 백업 내려받기</button>
+      <button class="btn dan" id="bClear">저장 기록 전체 삭제</button>
+      <span class="note" style="margin:0">기록은 이 PC의 이 브라우저에만 저장되며 외부로 전송되지 않습니다.</span>
+    </div>
+  </div>
+  <footer>기획·개발 환경안전 양수길 책임 · 010-3469-2346</footer>
+</main>
+
+<div class="modal" id="modal"><div class="mbox">
+  <div class="mhead"><h3 id="mT"></h3><span class="sub" id="mS"></span><button class="btn" id="mX">닫기</button></div>
+  <div class="mbody" id="mB"></div>
+</div></div>
+
+<script>
+"use strict";
+const COLS=["위치","발생시각","장치명","상태","카드번호","이름","사원번호","근무조","조직","직급","생성구분","생성시간","생성자","생성내용","사진유무","비고","출입(발열/마스크)"];
+const I={t:1,dev:2,st:3,card:4,name:5,emp:6,org:8,rank:9};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const GN={e:"ETS 직원",p:"협력사",v:"방문"};
+let EV=[];            // 저장된 전체 기록 {k,t,ms,raw,g}
+let S={tab:"report",g:"e",unit:"week",sort:{},rawN:300};
+let R=null;           // 현재 계산 결과
+let db=null, memOnly=false;
+
+/* ---------- 저장소 ---------- */
+function openDB(){return new Promise(res=>{try{const q=indexedDB.open("ets-gate",1);
+  q.onupgradeneeded=()=>q.result.createObjectStore("ev",{keyPath:"k"});
+  q.onsuccess=()=>res(q.result);q.onerror=()=>res(null);q.onblocked=()=>res(null);}catch(e){res(null)}})}
+function dbAll(){return new Promise(res=>{if(!db)return res([]);try{const q=db.transaction("ev").objectStore("ev").getAll();
+  q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])}catch(e){res([])}})}
+function dbPut(list){return new Promise(res=>{if(!db)return res(false);try{const tx=db.transaction("ev","readwrite");const st=tx.objectStore("ev");
+  list.forEach(o=>st.put({k:o.k,raw:o.raw}));tx.oncomplete=()=>res(true);tx.onerror=tx.onabort=()=>res(false)}catch(e){res(false)}})}
+function dbClear(){return new Promise(res=>{if(!db)return res(true);try{const tx=db.transaction("ev","readwrite");tx.objectStore("ev").clear();
+  tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)}catch(e){res(false)}})}
+
+/* ---------- 붙여넣기 읽기 ---------- */
+function parseTSV(text){const rows=[];let row=[],cell="",q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+    else if(c==='"'&&cell===""){q=true}
+    else if(c==="\t"){row.push(cell);cell=""}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell);cell="";rows.push(row);row=[]}
+    else cell+=c}
+  if(cell!==""||row.length){row.push(cell);rows.push(row)}
+  return rows.filter(r=>r.some(v=>v.trim()!==""))}
+function parseTime(s){const m=String(s).trim().match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})[ T]+(오전|오후)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if(!m)return null;let h=+m[5];if(m[4]==="오후"&&h<12)h+=12;if(m[4]==="오전"&&h===12)h=0;
+  const p=n=>String(n).padStart(2,"0");
+  return `${m[1]}-${p(m[2])}-${p(m[3])} ${p(h)}:${m[6]}:${p(m[7]||0)}`}
+function toMs(t){return new Date(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10),+t.slice(11,13),+t.slice(14,16),+t.slice(17,19)).getTime()}
+function groupOf(raw){const org=raw[I.org]||"",rank=raw[I.rank]||"";
+  if(org.indexOf("방문")===0)return "v";
+  if(rank==="협력"||org.indexOf("협력사")>=0)return "p";
+  return "e"}
+function mk(raw){const t=raw[I.t];return {k:[raw[I.card]||raw[I.name]+"/"+raw[I.emp],t,raw[I.st],raw[I.dev]].join("|"),t,ms:toMs(t),raw,g:groupOf(raw)}}
+function readPaste(text){const rows=parseTSV(text);if(!rows.length)return {err:"붙여넣은 내용이 비어 있습니다."};
+  let map=null,start=0;
+  for(let i=0;i<Math.min(rows.length,5);i++){const r=rows[i].map(v=>v.trim());
+    if(r.includes("발생시각")&&r.includes("상태")&&r.includes("이름")){map=COLS.map(c=>r.indexOf(c));start=i+1;break}}
+  if(!map){if(rows[0].length>=10&&parseTime(rows[0][1]))map=COLS.map((c,i)=>i);
+    else return {err:"세콤 자료 형식이 아닙니다. 제목 줄(위치, 발생시각, 상태, 이름 …)까지 포함해 복사해 주세요."}}
+  const out=[];let bad=0;
+  for(let i=start;i<rows.length;i++){const r=rows[i];const raw=map.map(ix=>ix>=0&&r[ix]!=null?String(r[ix]).trim():"");
+    const t=parseTime(raw[I.t]);if(!t||!raw[I.st]||!raw[I.name]){bad++;continue}
+    raw[I.t]=t;out.push(mk(raw))}
+  return {list:out,bad}}
+async function onPaste(text){await ready;const m=$("msg");m.className="msg";
+  const r=readPaste(text);if(r.err){m.className="msg err";m.textContent=r.err;return}
+  const have=new Set(EV.map(e=>e.k));const fresh=[];const seen=new Set();
+  r.list.forEach(o=>{if(!have.has(o.k)&&!seen.has(o.k)){seen.add(o.k);fresh.push(o)}});
+  const dup=r.list.length-fresh.length;
+  if(fresh.length){const ok=await dbPut(fresh);if(!ok)memOnly=true;EV=EV.concat(fresh);EV.sort((a,b)=>a.ms-b.ms)}
+  const days=[...new Set(r.list.map(o=>o.t.slice(0,10)))].sort();
+  m.textContent=`${r.list.length.toLocaleString()}건을 읽었습니다. 새로 저장 ${fresh.length.toLocaleString()}건, 이미 있던 기록 ${dup.toLocaleString()}건`+(r.bad?`, 읽지 못한 줄 ${r.bad}건`:"")+(memOnly?" (이 브라우저는 저장이 안 되어 창을 닫으면 사라집니다)":"");
+  if(days.length){$("d1").value=days[0];$("d2").value=days[days.length-1]}
+  S.rawN=300;refresh()}
+
+/* ---------- 계산 ---------- */
+const hm=s=>{const [h,m]=s.split(":").map(Number);return h*60+m};
+function lunchOverlap(outMs,inMs){const a=hm($("l1").value||"12:00"),b=hm($("l2").value||"13:00");if(b<=a)return 0;
+  const d=new Date(outMs);const base=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  const s=Math.max(outMs,base+a*60000),e=Math.min(inMs,base+b*60000);return e>s?(e-s)/60000:0}
+function compute(){
+  const d1=$("d1").value||"0000-00-00",d2=$("d2").value||"9999-99-99";
+  const th=Math.max(0,+$("th").value||0),useLunch=$("lunch").checked;
+  const q=$("q").value.trim().toLowerCase();
+  const evs=EV.filter(e=>{const d=e.t.slice(0,10);if(d<d1||d>d2)return false;
+    if(S.g!=="all"&&e.g!==S.g)return false;
+    if(q&&!((e.raw[I.name]+" "+e.raw[I.org]).toLowerCase().includes(q)))return false;return true});
+  const by=new Map();
+  evs.forEach(e=>{const id=e.raw[I.card]||e.raw[I.name]+"/"+e.raw[I.emp];let p=by.get(id);
+    if(!p){p={id,name:e.raw[I.name],org:e.raw[I.org],rank:e.raw[I.rank],g:e.g,ev:[]};by.set(id,p)}
+    p.ev.push(e);p.org=e.raw[I.org];p.rank=e.raw[I.rank]});
+  const trips=[],open=[];
+  const mkOpen=(p,e,why)=>open.push({p,date:e.t.slice(0,10),t:e.t,kind:why,dev:e.raw[I.dev]});
+  by.forEach(p=>{let out=null;
+    p.ev.forEach(e=>{const st=e.raw[I.st];
+      if(st.indexOf("외출")===0){if(out)mkOpen(p,out,"복귀 기록 없음");out=e}
+      else if(st.indexOf("복귀")===0){if(out){const tot=(e.ms-out.ms)/60000;const lo=useLunch?lunchOverlap(out.ms,e.ms):0;
+          trips.push({p,date:out.t.slice(0,10),out:out.t,back:e.t,outMs:out.ms,tot,lunch:lo,eff:Math.max(0,tot-lo),hour:+out.t.slice(11,13)});out=null}
+        else mkOpen(p,e,"외출 기록 없음")}
+      else if(st.indexOf("출근")===0||st.indexOf("퇴근")===0){if(out){mkOpen(p,out,"복귀 기록 없음");out=null}}});
+    if(out)mkOpen(p,out,"복귀 기록 없음")});
+  trips.forEach(t=>t.over=t.eff>=th);
+  const people=[];
+  by.forEach(p=>{const ts=trips.filter(t=>t.p===p);const op=open.filter(o=>o.p===p&&o.kind==="복귀 기록 없음").length;
+    if(!ts.length&&!op)return;const sum=ts.reduce((a,t)=>a+t.eff,0);
+    people.push({p,cnt:ts.length,over:ts.filter(t=>t.over).length,sum,avg:ts.length?sum/ts.length:0,max:ts.reduce((a,t)=>Math.max(a,t.eff),0),
+      days:new Set(ts.map(t=>t.date)).size,open:op})});
+  const om=new Map();
+  by.forEach(p=>{let o=om.get(p.org);if(!o){o={org:p.org,g:p.g,head:0,movers:0,cnt:0,over:0,overP:0,sum:0};om.set(p.org,o)}o.head++});
+  people.forEach(x=>{const o=om.get(x.p.org);if(x.cnt)o.movers++;o.cnt+=x.cnt;o.over+=x.over;if(x.over)o.overP++;o.sum+=x.sum});
+  const orgs=[...om.values()];
+  const hours=[];for(let h=0;h<24;h++)hours.push({h,cnt:0,over:0});
+  trips.forEach(t=>{hours[t.hour].cnt++;if(t.over)hours[t.hour].over++});
+  return {th,useLunch,d1,d2,evs,by,trips,open,people,orgs,hours}}
+
+/* ---------- 표시 도우미 ---------- */
+function dur(m){m=Math.round(m);if(m<60)return m+"분";const h=Math.floor(m/60),r=m%60;return r?`${h}시간 ${r}분`:`${h}시간`}
+const tagG=g=>`<span class="tag ${g}">${GN[g]}</span>`;
+const hhmm=t=>t.slice(11,16);
+function sorted(key,rows,def){const s=S.sort[key]||def;const f=s.f,d=s.d;
+  return rows.slice().sort((a,b)=>{const x=f(a),y=f(b);return (x<y?-1:x>y?1:0)*d})}
+function table(key,cols,rows,opt){opt=opt||{};
+  if(!rows.length)return `<div class="empty">${opt.empty||"해당하는 기록이 없습니다."}</div>`;
+  const s=S.sort[key];
+  const head=cols.map((c,i)=>`<th class="${c.cls||""}${c.v?"":" nos"}" data-k="${key}" data-i="${i}">${esc(c.h)}${s&&s.i===i?`<span class="ar">${s.d>0?"▲":"▼"}</span>`:""}</th>`).join("");
+  const body=rows.map((r,ri)=>`<tr${opt.click?` class="clk" data-row="${ri}"`:""}>`+cols.map(c=>`<td class="${c.cls||""}">${c.html?c.html(r):esc(c.t?c.t(r):c.v(r))}</td>`).join("")+"</tr>").join("");
+  return `<div class="tw"><table data-key="${key}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`}
+const TABLES={};      // key -> {cols,rows,click}
+function draw(el,key,cols,rows,def,opt){const rs=sorted(key,rows,def);TABLES[key]={cols,rows:rs,def,opt,el,src:rows};
+  el.innerHTML=table(key,cols,rs,opt)}
+
+/* ---------- 열 정의 ---------- */
+function tripCols(){const L=R.useLunch;const c=[
+  {h:"날짜",v:t=>t.date},{h:"이름",v:t=>t.p.name},{h:"조직",v:t=>t.p.org},{h:"직급",v:t=>t.p.rank},
+  {h:"구분",v:t=>t.p.g,html:t=>tagG(t.p.g),x:t=>GN[t.p.g]},
+  {h:"외출 시각",v:t=>t.out,t:t=>hhmm(t.out),cls:"c"},{h:"복귀 시각",v:t=>t.back,t:t=>hhmm(t.back),cls:"c"},
+  {h:L?"전체 경과":"경과 시간",v:t=>t.tot,html:t=>L?esc(dur(t.tot)):`<span class="${t.over?"over":""}">${esc(dur(t.tot))}</span>`,x:t=>Math.round(t.tot),xh:L?"전체 경과(분)":"경과 시간(분)",cls:"r"}];
+  if(L){c.push({h:"점심 겹침",v:t=>t.lunch,t:t=>dur(t.lunch),x:t=>Math.round(t.lunch),xh:"점심 겹침(분)",cls:"r"});
+    c.push({h:"점심 뺀 경과",v:t=>t.eff,html:t=>`<span class="${t.over?"over":""}">${esc(dur(t.eff))}</span>`,x:t=>Math.round(t.eff),xh:"점심 뺀 경과(분)",cls:"r"})}
+  return c}
+function peopleCols(){return [
+  {h:"이름",v:x=>x.p.name,html:x=>esc(x.p.name)+(x.open?` <span class="tag w">복귀 없음</span>`:""),x:x=>x.p.name},{h:"조직",v:x=>x.p.org},{h:"직급",v:x=>x.p.rank},{h:"구분",v:x=>x.p.g,html:x=>tagG(x.p.g),x:x=>GN[x.p.g]},
+  {h:"외출 횟수",v:x=>x.cnt,cls:"r"},
+  {h:`${R.th}분 이상 횟수`,v:x=>x.over,html:x=>x.over?`<span class="over">${x.over}</span>`:"0",x:x=>x.over,cls:"r"},
+  {h:"외출 시간 합계",v:x=>x.sum,t:x=>dur(x.sum),x:x=>Math.round(x.sum),xh:"외출 시간 합계(분)",cls:"r"},
+  {h:"1회 평균",v:x=>x.avg,t:x=>dur(x.avg),x:x=>Math.round(x.avg),xh:"1회 평균(분)",cls:"r"},
+  {h:"가장 긴 외출",v:x=>x.max,t:x=>dur(x.max),x:x=>Math.round(x.max),xh:"가장 긴 외출(분)",cls:"r"},
+  {h:"외출한 날 수",v:x=>x.days,cls:"r"},{h:"미복귀",v:x=>x.open,html:x=>x.open?`<span class="over">${x.open}</span>`:"0",x:x=>x.open,cls:"r"}]}
+function orgCols(){return [
+  {h:"조직",v:o=>o.org},{h:"구분",v:o=>o.g,html:o=>tagG(o.g),x:o=>GN[o.g]},
+  {h:"기록 인원",v:o=>o.head,cls:"r"},{h:"외출 인원",v:o=>o.movers,cls:"r"},{h:"외출 횟수",v:o=>o.cnt,cls:"r"},
+  {h:`${R.th}분 이상 횟수`,v:o=>o.over,html:o=>o.over?`<span class="over">${o.over}</span>`:"0",x:o=>o.over,cls:"r"},
+  {h:`${R.th}분 이상 인원`,v:o=>o.overP,cls:"r"},
+  {h:"외출 시간 합계",v:o=>o.sum,t:o=>dur(o.sum),x:o=>Math.round(o.sum),xh:"외출 시간 합계(분)",cls:"r"},
+  {h:"1인 평균",v:o=>o.movers?o.sum/o.movers:0,t:o=>dur(o.movers?o.sum/o.movers:0),x:o=>Math.round(o.movers?o.sum/o.movers:0),xh:"1인 평균(분)",cls:"r"}]}
+function openCols(){return [
+  {h:"날짜",v:o=>o.date},{h:"이름",v:o=>o.p.name},{h:"조직",v:o=>o.p.org},{h:"직급",v:o=>o.p.rank},{h:"구분",v:o=>o.p.g,html:o=>tagG(o.p.g),x:o=>GN[o.p.g]},
+  {h:"시각",v:o=>o.t,t:o=>hhmm(o.t),cls:"c"},{h:"내용",v:o=>o.kind},{h:"게이트",v:o=>o.dev}]}
+
+/* ---------- 요약 보고 (주간·월간) ---------- */
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+function periodOf(date){const d=new Date(+date.slice(0,4),+date.slice(5,7)-1,+date.slice(8,10));
+  if(S.unit==="month"){const a=new Date(d.getFullYear(),d.getMonth(),1),b=new Date(d.getFullYear(),d.getMonth()+1,0);
+    return {key:date.slice(0,7),label:`${d.getFullYear()}년 ${d.getMonth()+1}월`,from:ymd(a),to:ymd(b)}}
+  if(S.unit==="day")return {key:date,label:`${date} (${"일월화수목금토"[d.getDay()]})`,from:date,to:date};
+  const off=(d.getDay()+6)%7;const a=new Date(d);a.setDate(d.getDate()-off);const b=new Date(a);b.setDate(a.getDate()+6);
+  return {key:ymd(a),label:`${a.getMonth()+1}/${a.getDate()} ~ ${b.getMonth()+1}/${b.getDate()}`,from:ymd(a),to:ymd(b)}}
+function reportRows(){const m=new Map();
+  const get=date=>{const p=periodOf(date);let r=m.get(p.key);if(!r){r=Object.assign(p,{days:new Set(),ppl:new Set(),cnt:0,over:0,overP:new Map(),sum:0,open:0,trips:[]});m.set(p.key,r)}return r};
+  R.evs.forEach(e=>{const r=get(e.t.slice(0,10));r.days.add(e.t.slice(0,10));r.ppl.add(e.raw[I.card]||e.raw[I.name])});
+  R.trips.forEach(t=>{const r=get(t.date);r.cnt++;r.sum+=t.eff;r.trips.push(t);if(t.over){r.over++;const c=r.overP.get(t.p)||{n:0,s:0};c.n++;c.s+=t.eff;r.overP.set(t.p,c)}});
+  R.open.forEach(o=>{if(o.kind==="복귀 기록 없음")get(o.date).open++});
+  return [...m.values()].map(r=>{const top=[...r.overP.entries()].sort((a,b)=>b[1].s-a[1].s).slice(0,3).map(([p,c])=>`${p.name}(${c.n}회, ${dur(c.s)})`).join(", ");
+    return {label:r.label,key:r.key,from:r.from,to:r.to,days:r.days.size,ppl:r.ppl.size,cnt:r.cnt,over:r.over,overP:r.overP.size,sum:r.sum,open:r.open,top,trips:r.trips}})}
+function reportCols(){return [
+  {h:S.unit==="month"?"월":S.unit==="day"?"날짜":"주 (월~일)",v:r=>r.key,t:r=>r.label},
+  {h:"자료 일수",v:r=>r.days,cls:"r"},{h:"기록 인원",v:r=>r.ppl,cls:"r"},{h:"외출 횟수",v:r=>r.cnt,cls:"r"},
+  {h:`${R.th}분 이상 횟수`,v:r=>r.over,html:r=>r.over?`<span class="over">${r.over}</span>`:"0",x:r=>r.over,cls:"r"},
+  {h:`${R.th}분 이상 인원`,v:r=>r.overP,cls:"r"},
+  {h:"외출 시간 합계",v:r=>r.sum,t:r=>dur(r.sum),x:r=>Math.round(r.sum),xh:"외출 시간 합계(분)",cls:"r"},
+  {h:"미복귀",v:r=>r.open,cls:"r"},{h:"외출 시간이 긴 인원 (상위 3명)",v:r=>r.top}]}
+
+/* ---------- 상세 창 ---------- */
+function showDetail(title,sub,trips){$("mT").textContent=title;$("mS").textContent=sub;
+  draw($("mB"),"detail",tripCols(),trips,{f:t=>t.eff,d:-1,i:-1});$("modal").classList.add("on")}
+function closeModal(){$("modal").classList.remove("on")}
+
+/* ---------- 화면 ---------- */
+function kpis(){const t=R.trips,ov=t.filter(x=>x.over);const movers=R.people.length,ovP=new Set(ov.map(x=>x.p)).size;
+  const op=R.open.filter(o=>o.kind==="복귀 기록 없음").length;
+  const k=[["기록 인원",R.by.size,"명",""],["외출한 인원",movers,"명",""],["복귀까지 확인된 외출",t.length,"회",""],
+    [`${R.th}분 이상 횟수`,ov.length,"회","hot"],[`${R.th}분 이상 인원`,ovP,"명","hot"],["미복귀",op,"건",""]];
+  $("kpis").innerHTML=k.map(x=>`<div class="kpi ${x[3]}"><div class="n">${x[1].toLocaleString()}<small>${x[2]}</small></div><div class="t">${esc(x[0])}</div></div>`).join("")}
+function render(){const v=$("view");
+  document.querySelectorAll("#tabs button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===S.tab));
+  $("bXls").style.display=(S.tab==="help")?"none":"";
+  const lunchNote=R.useLunch?` 점심시간(${$("l1").value}~${$("l2").value})과 겹친 시간은 빼고 계산했습니다.`:"";
+  if(!EV.length&&S.tab!=="help"){v.innerHTML=`<div class="empty">아직 자료가 없습니다. 위 칸에 세콤 자료를 붙여넣어 주세요.</div>`;return}
+  if(S.tab==="report"){
+    v.innerHTML=`<div class="row" style="margin-bottom:10px;gap:12px;flex-wrap:wrap"><div class="seg" id="unit"><button data-u="day">일별</button><button data-u="week">주간</button><button data-u="month">월간</button></div>
+      <span class="note" style="margin:0">줄을 누르면 그 기간의 ${R.th}분 이상 외출 내역이 열립니다.${esc(lunchNote)}</span></div><div id="rp"></div>`;
+    v.querySelectorAll("#unit button").forEach(b=>{b.classList.toggle("on",b.dataset.u===S.unit);b.onclick=()=>{S.unit=b.dataset.u;delete S.sort.report;render()}});
+    draw($("rp"),"report",reportCols(),reportRows(),{f:r=>r.key,d:-1,i:-1},{click:r=>showDetail(r.label,`${R.th}분 이상 외출 ${r.over}건`,r.trips.filter(t=>t.over))})}
+  else if(S.tab==="trips"){
+    v.innerHTML=`<p class="note">외출 후 복귀까지 ${R.th}분 이상 걸린 건만 남겼습니다.${esc(lunchNote)} 제목을 누르면 정렬됩니다.</p><div id="tb"></div>`;
+    draw($("tb"),"trips",tripCols(),R.trips.filter(t=>t.over),{f:t=>t.eff,d:-1,i:-1},{empty:`${R.th}분 이상인 외출이 없습니다.`})}
+  else if(S.tab==="people"){
+    v.innerHTML=`<p class="note">외출 기록이 있는 모든 인원입니다. 짧게 자주 나가는 경우도 횟수와 합계로 볼 수 있습니다. 외출만 찍고 복귀 기록이 없는 사람은 외출 횟수 0, 미복귀 1로 나옵니다. 줄을 누르면 그 사람의 외출 내역이 열립니다.</p><div id="tb"></div>`;
+    draw($("tb"),"people",peopleCols(),R.people,{f:x=>x.sum,d:-1,i:-1},{click:x=>showDetail(`${x.p.name} (${x.p.org})`,`외출 ${x.cnt}회, 합계 ${dur(x.sum)}`,R.trips.filter(t=>t.p===x.p))})}
+  else if(S.tab==="orgs"){
+    v.innerHTML=`<p class="note">조직별 집계입니다. 줄을 누르면 그 조직의 외출 내역이 열립니다.</p><div id="tb"></div>`;
+    draw($("tb"),"orgs",orgCols(),R.orgs,{f:o=>o.sum,d:-1,i:-1},{click:o=>showDetail(o.org,`외출 ${o.cnt}회, 합계 ${dur(o.sum)}`,R.trips.filter(t=>t.p.org===o.org))})}
+  else if(S.tab==="hours"){const hs=R.hours.filter(h=>h.cnt);const mx=Math.max(1,...hs.map(h=>h.cnt));
+    v.innerHTML=hs.length?`<p class="note">외출을 시작한 시각 기준입니다. 막대를 누르면 그 시간대의 외출 내역이 열립니다.</p>
+      <div class="legend"><span><i style="background:#9fcfc8"></i>전체 외출</span><span><i style="background:#c2410c"></i>${R.th}분 이상</span></div>
+      <div class="bars">${hs.map(h=>`<div>${pad(h.h)}시대</div><div class="bar" data-h="${h.h}"><i style="width:${h.cnt/mx*100}%"></i><u style="width:${h.over/mx*100}%"></u></div><div class="v">전체 ${h.cnt}회 · 기준 이상 ${h.over}회</div>`).join("")}</div>`
+      :`<div class="empty">외출 기록이 없습니다.</div>`;
+    v.querySelectorAll(".bar").forEach(b=>b.onclick=()=>{const h=+b.dataset.h;showDetail(`${pad(h)}시대 외출`,"",R.trips.filter(t=>t.hour===h))})}
+  else if(S.tab==="open"){
+    v.innerHTML=`<p class="note">외출을 찍고 복귀를 찍지 않았거나, 외출 없이 복귀만 찍힌 기록입니다. 경과 시간을 계산할 수 없어 따로 모았습니다. 자료를 받은 시각에 아직 밖에 있던 사람도 여기에 나옵니다.</p><div id="tb"></div>`;
+    draw($("tb"),"open",openCols(),R.open,{f:o=>o.t,d:1,i:-1})}
+  else if(S.tab==="raw"){const n=Math.min(S.rawN,R.evs.length);
+    const body=R.evs.slice(0,n).map(e=>"<tr>"+e.raw.map(c=>`<td>${esc(c)}</td>`).join("")+"</tr>").join("");
+    v.innerHTML=`<p class="note">조회 조건에 맞는 원본 ${R.evs.length.toLocaleString()}줄 중 ${n.toLocaleString()}줄을 표시합니다.</p>
+      <div class="tw"><table><thead><tr>${COLS.map(c=>`<th class="nos">${esc(c)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>
+      ${n<R.evs.length?`<div style="text-align:center;margin-top:10px"><button class="btn" id="more">300줄 더 보기</button></div>`:""}`;
+    if($("more"))$("more").onclick=()=>{S.rawN+=300;render()}}
+  else if(S.tab==="help"){v.innerHTML=HELP}}
+const HELP=`<div class="help">
+<h3>1. 자료 넣기</h3>
+<ol><li>세콤 프로그램에서 출입 기록을 엑셀로 받습니다.</li>
+<li>엑셀에서 Ctrl+A로 전체를 선택하고 Ctrl+C로 복사합니다. 제목 줄(위치, 발생시각, 상태 …)까지 포함해야 합니다.</li>
+<li>이 화면 맨 위 점선 칸을 한 번 클릭하고 Ctrl+V를 누릅니다.</li></ol>
+<div class="box">같은 자료를 두 번 넣어도 중복으로 쌓이지 않습니다. 하루치씩 넣어도 되고, 며칠 치를 한꺼번에 넣어도 됩니다.</div>
+<h3>2. 조건 정하기</h3>
+<ul><li><b>조회 기간</b>: 볼 날짜 범위입니다. "최근 하루"와 "전체 기간" 단추로 바로 바꿀 수 있습니다.</li>
+<li><b>인원 구분</b>: ETS 직원, 협력사, 방문 카드를 단추 하나로 나눠 봅니다.</li>
+<li><b>기준 시간</b>: 분 단위로 직접 적습니다. 30이면 외출 후 복귀까지 30분 이상인 건만 남습니다.</li>
+<li><b>점심시간 빼고 계산</b>: 체크하면 적어 둔 점심시간과 겹친 시간을 경과 시간에서 뺍니다.</li>
+<li><b>이름·조직 검색</b>: 특정 사람이나 부서만 볼 때 씁니다.</li></ul>
+<h3>3. 탭 보는 법</h3>
+<ul><li><b>요약 보고</b>: 일별, 주간, 월간으로 묶은 보고용 요약입니다. 줄을 누르면 상세 내역이 열립니다.</li>
+<li><b>기준 이상 외출</b>: 기준 시간을 넘긴 외출을 한 건씩 보여줍니다.</li>
+<li><b>개인별</b>: 사람마다 외출 횟수, 합계, 평균, 가장 긴 외출을 보여줍니다.</li>
+<li><b>조직별</b>: 부서와 협력사별 집계입니다.</li>
+<li><b>시간대별</b>: 몇 시대에 외출이 많은지 보여줍니다.</li>
+<li><b>미복귀·짝 없음</b>: 외출만 찍고 복귀가 없는 기록입니다.</li>
+<li><b>원본 자료</b>: 붙여넣은 자료를 엑셀처럼 그대로 보여줍니다.</li></ul>
+<h3>4. 엑셀로 받기</h3>
+<ul><li><b>엑셀 내려받기</b>: 지금 조건의 결과(요약 보고, 기준 이상 외출, 개인별, 조직별, 미복귀)를 시트별로 담아 받습니다.</li>
+<li><b>원본 전체 백업 내려받기</b>: 쌓인 원본 전체를 세콤 자료와 같은 형식으로 받습니다.</li></ul>
+<h3>5. 계산 기준</h3>
+<ul><li>같은 사람의 "외출"과 바로 다음 "복귀"를 한 건으로 묶어 경과 시간을 계산합니다.</li>
+<li>외출 뒤에 복귀 없이 다시 외출, 출근, 퇴근이 찍히면 앞의 외출은 "복귀 기록 없음"으로 분류합니다.</li>
+<li>사람은 카드번호로 구분하므로 이름이 같아도 섞이지 않습니다.</li></ul>
+<h3>6. 꼭 알아둘 점</h3>
+<div class="box">기록은 이 PC의 이 브라우저 안에만 저장되고 외부로 전송되지 않습니다. 그래서 다른 PC나 다른 브라우저에서는 보이지 않고, 브라우저의 인터넷 사용 기록을 지우면 함께 사라질 수 있습니다. 주기적으로 "원본 전체 백업 내려받기"를 해 두세요. 백업 파일을 열어 전체 복사한 뒤 붙여넣으면 그대로 복구됩니다.</div>
+</div>`;
+
+function refresh(){
+  const n=EV.length;
+  $("stored").textContent=n?`저장된 기록 ${n.toLocaleString()}건 · ${EV[0].t.slice(0,10)} ~ ${EV[n-1].t.slice(0,10)}`:"저장된 기록 없음";
+  R=compute();kpis();render()}
+
+/* ---------- 엑셀 ---------- */
+function loadExcelJS(){return new Promise(res=>{if(window.ExcelJS)return res(true);const s=document.createElement("script");
+  s.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";s.onload=()=>res(!!window.ExcelJS);s.onerror=()=>res(false);document.head.appendChild(s)})}
+function sheetData(cols,rows){return {head:cols.map(c=>c.xh||c.h),rows:rows.map(r=>cols.map(c=>c.x?c.x(r):c.t&&!c.xh?c.t(r):c.v(r)))}}
+function saveBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+async function writeBook(sheets,name){const ok=await loadExcelJS();
+  if(!ok){const s=sheets[0];const q=v=>`"${String(v==null?"":v).replace(/"/g,'""')}"`;
+    const csv="﻿"+[s.data.head].concat(s.data.rows).map(r=>r.map(q).join(",")).join("\r\n");
+    saveBlob(new Blob([csv],{type:"text/csv"}),name.replace(/\.xlsx$/,".csv"));
+    $("msg").className="msg err";$("msg").textContent="엑셀 도구를 불러오지 못해 첫 번째 표만 CSV 파일로 받았습니다. 인터넷 연결을 확인해 주세요.";return}
+  const wb=new ExcelJS.Workbook();
+  sheets.forEach(s=>{const ws=wb.addWorksheet(s.name,{views:[{state:"frozen",ySplit:s.note?3:1}]});
+    if(s.note){ws.addRow([s.note]).font={name:"맑은 고딕",size:10,color:{argb:"FF595959"}};ws.addRow([])}
+    const hr=ws.addRow(s.data.head);
+    hr.eachCell(c=>{c.font={name:"맑은 고딕",bold:true,color:{argb:"FFFFFFFF"}};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF009381"}};c.alignment={horizontal:"center",vertical:"middle"}});
+    hr.height=22;
+    s.data.rows.forEach(r=>{const row=ws.addRow(r);row.eachCell(c=>{c.font={name:"맑은 고딕",size:10};c.border={bottom:{style:"hair",color:{argb:"FFBFBFBF"}}}})});
+    s.data.head.forEach((h,i)=>{let w=String(h).length*2+2;s.data.rows.forEach(r=>{const v=r[i];const len=[...String(v==null?"":v)].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?2:1),0)+2;if(len>w)w=len});
+      ws.getColumn(i+1).width=Math.min(60,Math.max(8,w))})});
+  const buf=await wb.xlsx.writeBuffer();
+  saveBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),name)}
+function exportResult(){if(!R||!EV.length)return;
+  const cond=`조회 기간 ${R.d1} ~ ${R.d2} / 인원 구분 ${S.g==="all"?"전체":GN[S.g]} / 기준 ${R.th}분 이상`+(R.useLunch?` / 점심시간 ${$("l1").value}~${$("l2").value} 제외`:"")+($("q").value.trim()?` / 검색 "${$("q").value.trim()}"`:"");
+  const by=(a,f)=>a.slice().sort((x,y)=>f(y)-f(x));
+  const sheets=[
+    {name:"요약 보고",note:cond,data:sheetData(reportCols(),reportRows().sort((a,b)=>a.key<b.key?-1:1))},
+    {name:"기준 이상 외출",note:cond,data:sheetData(tripCols(),by(R.trips.filter(t=>t.over),t=>t.eff))},
+    {name:"개인별",note:cond,data:sheetData(peopleCols(),by(R.people,x=>x.sum))},
+    {name:"조직별",note:cond,data:sheetData(orgCols(),by(R.orgs,o=>o.sum))},
+    {name:"미복귀·짝 없음",note:cond,data:sheetData(openCols(),R.open.slice().sort((a,b)=>a.t<b.t?-1:1))}];
+  const rng=R.d1===R.d2?R.d1:`${R.d1}_${R.d2}`;
+  writeBook(sheets,`게이트 외출 분석_${rng}_${R.th}분 이상.xlsx`)}
+function exportBackup(){if(!EV.length)return;
+  writeBook([{name:"Sheet1",data:{head:COLS,rows:EV.map(e=>e.raw)}}],`게이트 원본 백업_${EV[0].t.slice(0,10)}_${EV[EV.length-1].t.slice(0,10)}.xlsx`)}
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener("paste",e=>{const a=document.activeElement;
+  if(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"))return;
+  const t=(e.clipboardData||window.clipboardData).getData("text");if(!t)return;e.preventDefault();onPaste(t)});
+$("paste").addEventListener("click",()=>$("paste").focus());
+["d1","d2","th","lunch","l1","l2"].forEach(id=>$(id).addEventListener("change",()=>{S.rawN=300;refresh()}));
+$("th").addEventListener("input",refresh);
+$("q").addEventListener("input",()=>{S.rawN=300;refresh()});
+$("grp").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.g=b.dataset.g;
+  $("grp").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));S.rawN=300;refresh()});
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(!b)return;S.tab=b.dataset.t;render()});
+$("bAll").onclick=()=>{if(!EV.length)return;$("d1").value=EV[0].t.slice(0,10);$("d2").value=EV[EV.length-1].t.slice(0,10);refresh()};
+$("bLast").onclick=()=>{if(!EV.length)return;const d=EV[EV.length-1].t.slice(0,10);$("d1").value=d;$("d2").value=d;refresh()};
+$("bXls").onclick=exportResult;$("bBackup").onclick=exportBackup;
+$("bClear").onclick=async()=>{if(!EV.length)return;
+  if(!confirm(`저장된 기록 ${EV.length.toLocaleString()}건을 모두 지웁니다. 되돌릴 수 없습니다. 지울까요?`))return;
+  await dbClear();EV=[];$("msg").className="msg";$("msg").textContent="저장된 기록을 모두 지웠습니다.";refresh()};
+$("mX").onclick=closeModal;$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeModal()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+document.addEventListener("click",e=>{
+  const th=e.target.closest("th[data-k]");
+  if(th&&!th.classList.contains("nos")){const key=th.dataset.k,i=+th.dataset.i,T=TABLES[key];if(!T)return;
+    const cur=S.sort[key];const d=cur&&cur.i===i?-cur.d:(T.cols[i].cls==="r"?-1:1);S.sort[key]={i,d,f:T.cols[i].v};
+    draw(T.el,key,T.cols,T.src,T.def,T.opt);return}
+  const tr=e.target.closest("tr.clk");
+  if(tr){const key=tr.closest("table").dataset.key,T=TABLES[key];if(T&&T.opt&&T.opt.click)T.opt.click(T.rows[+tr.dataset.row])}});
+
+const ready=(async function init(){db=await openDB();if(!db)memOnly=true;
+  const all=await dbAll();EV=all.map(o=>mk(o.raw)).sort((a,b)=>a.ms-b.ms);
+  if(EV.length){const d=EV[EV.length-1].t.slice(0,10);$("d1").value=d;$("d2").value=d}
+  refresh()})();
+</script>
+</body>
+</html>
